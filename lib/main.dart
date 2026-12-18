@@ -7,29 +7,53 @@ void main() {
   runApp(const MyApp());
 }
 
+// ==========================================
+// TODO MODEL
+// ==========================================
+
 class Todo {
+  String id;
   String title;
   String description;
   bool isCompleted;
+  DateTime? dueDate;
 
-  Todo({required this.title, this.description = '', this.isCompleted = false});
+  Todo({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.isCompleted = false,
+    this.dueDate,
+  });
 
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'title': title,
       'description': description,
       'isCompleted': isCompleted,
+      'dueDate': dueDate?.toIso8601String(),
     };
   }
 
   factory Todo.fromJson(Map<String, dynamic> json) {
     return Todo(
+      id:
+          json['id']?.toString() ??
+          DateTime.now().microsecondsSinceEpoch.toString(),
       title: json['title'] ?? '',
       description: json['description'] ?? '',
       isCompleted: json['isCompleted'] ?? false,
+      dueDate: json['dueDate'] != null
+          ? DateTime.tryParse(json['dueDate'])
+          : null,
     );
   }
 }
+
+// ==========================================
+// MAIN APP
+// ==========================================
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
@@ -68,10 +92,50 @@ class _MyAppState extends State<MyApp> {
 
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
 
-      home: MyHomePage(onThemeToggle: toggleTheme, isDarkMode: isDarkMode),
+      initialRoute: '/',
+
+      onGenerateRoute: (settings) {
+        if (settings.name == '/') {
+          return MaterialPageRoute(
+            builder: (_) =>
+                MyHomePage(onThemeToggle: toggleTheme, isDarkMode: isDarkMode),
+          );
+        }
+
+        if (settings.name == '/todo/new') {
+          return MaterialPageRoute(
+            builder: (_) => TaskDetailsPage(onDelete: null),
+          );
+        }
+
+        if (settings.name != null && settings.name!.startsWith('/todo/')) {
+          final id = settings.name!.replaceFirst('/todo/', '');
+
+          final todo = settings.arguments as Todo?;
+
+          if (todo == null || todo.id != id) {
+            return MaterialPageRoute(builder: (_) => const TodoNotFoundPage());
+          }
+
+          return MaterialPageRoute(
+            builder: (_) => TaskDetailsPage(
+              task: todo,
+              onDelete: () {
+                Navigator.pop(context, 'delete');
+              },
+            ),
+          );
+        }
+
+        return MaterialPageRoute(builder: (_) => const TodoNotFoundPage());
+      },
     );
   }
 }
+
+// ==========================================
+// HOME SCREEN
+// ==========================================
 
 class MyHomePage extends StatefulWidget {
   final VoidCallback onThemeToggle;
@@ -104,6 +168,8 @@ class _MyHomePageState extends State<MyHomePage> {
     loadTasks();
   }
 
+  // LOAD TASKS
+
   Future<void> loadTasks() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -132,6 +198,8 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
+  // SAVE TASKS
+
   Future<void> saveTasks() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -140,24 +208,45 @@ class _MyHomePageState extends State<MyHomePage> {
     await prefs.setString('tasks', jsonEncode(taskData));
   }
 
-  Future<void> openTaskPage({Todo? task, int? index}) async {
-    final result = await Navigator.push<Todo>(
-      context,
-      MaterialPageRoute(builder: (context) => TaskDetailsPage(task: task)),
-    );
+  // OPEN ADD SCREEN
+
+  Future<void> addTask() async {
+    final result = await Navigator.pushNamed<Todo>(context, '/todo/new');
 
     if (result != null && mounted) {
       setState(() {
-        if (index == null) {
-          tasks.add(result);
-        } else {
-          tasks[index] = result;
-        }
+        tasks.add(result);
       });
 
       await saveTasks();
     }
   }
+
+  // OPEN EDIT SCREEN
+
+  Future<void> editTask(int index) async {
+    final task = tasks[index];
+
+    final result = await Navigator.pushNamed(
+      context,
+      '/todo/${task.id}',
+      arguments: task,
+    );
+
+    if (!mounted) return;
+
+    if (result == 'delete') {
+      deleteTask(index);
+    } else if (result is Todo) {
+      setState(() {
+        tasks[index] = result;
+      });
+
+      await saveTasks();
+    }
+  }
+
+  // MARK TASK DONE
 
   void toggleTask(int index) {
     setState(() {
@@ -166,6 +255,8 @@ class _MyHomePageState extends State<MyHomePage> {
 
     saveTasks();
   }
+
+  // DELETE TASK WITH UNDO
 
   void deleteTask(int index) {
     final deletedTask = tasks[index];
@@ -192,6 +283,8 @@ class _MyHomePageState extends State<MyHomePage> {
       ),
     );
   }
+
+  // HOME SCREEN UI
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +321,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
                   const SizedBox(height: 25),
 
-                  // Progress Card
+                  // PROGRESS CARD
                   Card(
                     color: Colors.deepPurple,
                     child: Padding(
@@ -277,15 +370,44 @@ class _MyHomePageState extends State<MyHomePage> {
 
                   const SizedBox(height: 15),
 
+                  // TASK LIST OR EMPTY STATE
                   Expanded(
                     child: tasks.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'No tasks yet. Add your first task!',
-                              style: TextStyle(
-                                color: Colors.grey,
-                                fontSize: 16,
-                              ),
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.task_alt,
+                                  size: 65,
+                                  color: Colors.grey,
+                                ),
+
+                                const SizedBox(height: 15),
+
+                                const Text(
+                                  'No tasks yet!',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+
+                                const SizedBox(height: 8),
+
+                                const Text(
+                                  'Start organizing your day.',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+
+                                const SizedBox(height: 15),
+
+                                ElevatedButton.icon(
+                                  onPressed: addTask,
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Add your first todo'),
+                                ),
+                              ],
                             ),
                           )
                         : ListView.builder(
@@ -298,6 +420,8 @@ class _MyHomePageState extends State<MyHomePage> {
                                 curve: Curves.easeInOut,
                                 child: Card(
                                   child: ListTile(
+                                    onTap: () => editTask(index),
+
                                     leading: Checkbox(
                                       value: task.isCompleted,
                                       onChanged: (_) {
@@ -314,29 +438,30 @@ class _MyHomePageState extends State<MyHomePage> {
                                       ),
                                     ),
 
-                                    subtitle: Text(task.description),
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (task.description.isNotEmpty)
+                                          Text(task.description),
 
-                                    trailing: PopupMenuButton<String>(
-                                      onSelected: (value) {
-                                        if (value == 'edit') {
-                                          openTaskPage(
-                                            task: task,
-                                            index: index,
-                                          );
-                                        } else if (value == 'delete') {
-                                          deleteTask(index);
-                                        }
-                                      },
-                                      itemBuilder: (context) => [
-                                        const PopupMenuItem(
-                                          value: 'edit',
-                                          child: Text('Edit'),
-                                        ),
-                                        const PopupMenuItem(
-                                          value: 'delete',
-                                          child: Text('Delete'),
-                                        ),
+                                        if (task.dueDate != null)
+                                          Text(
+                                            'Due: ${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
+                                            style: const TextStyle(
+                                              color: Colors.deepPurple,
+                                              fontSize: 12,
+                                            ),
+                                          ),
                                       ],
+                                    ),
+
+                                    trailing: IconButton(
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        color: Colors.red,
+                                      ),
+                                      onPressed: () => deleteTask(index),
                                     ),
                                   ),
                                 ),
@@ -349,7 +474,7 @@ class _MyHomePageState extends State<MyHomePage> {
             ),
 
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => openTaskPage(),
+        onPressed: addTask,
         icon: const Icon(Icons.add),
         label: const Text('Add Task'),
       ),
@@ -357,10 +482,15 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 }
 
+// ==========================================
+// TODO DETAIL SCREEN
+// ==========================================
+
 class TaskDetailsPage extends StatefulWidget {
   final Todo? task;
+  final VoidCallback? onDelete;
 
-  const TaskDetailsPage({super.key, this.task});
+  const TaskDetailsPage({super.key, this.task, this.onDelete});
 
   @override
   State<TaskDetailsPage> createState() => _TaskDetailsPageState();
@@ -369,6 +499,10 @@ class TaskDetailsPage extends StatefulWidget {
 class _TaskDetailsPageState extends State<TaskDetailsPage> {
   late TextEditingController titleController;
   late TextEditingController descriptionController;
+
+  DateTime? selectedDueDate;
+
+  bool get isEditing => widget.task != null;
 
   @override
   void initState() {
@@ -379,26 +513,76 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     descriptionController = TextEditingController(
       text: widget.task?.description ?? '',
     );
+
+    selectedDueDate = widget.task?.dueDate;
+
+    titleController.addListener(() {
+      setState(() {});
+    });
   }
+
+  // DATE PICKER
+
+  Future<void> pickDueDate() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: selectedDueDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+
+    if (picked != null) {
+      setState(() {
+        selectedDueDate = picked;
+      });
+    }
+  }
+
+  // SAVE TASK
 
   void saveTask() {
     final title = titleController.text.trim();
     final description = descriptionController.text.trim();
 
-    if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a task title')),
-      );
-      return;
-    }
+    if (title.isEmpty) return;
 
     final task = Todo(
+      id: widget.task?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
       title: title,
       description: description,
       isCompleted: widget.task?.isCompleted ?? false,
+      dueDate: selectedDueDate,
     );
 
     Navigator.pop(context, task);
+  }
+
+  // DELETE TASK
+
+  void deleteTask() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Todo?'),
+          content: const Text('Are you sure you want to delete this task?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pop(context, 'delete');
+              },
+              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -408,12 +592,12 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     super.dispose();
   }
 
+  // DETAIL SCREEN UI
+
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.task != null;
-
     return Scaffold(
-      appBar: AppBar(title: Text(isEditing ? 'Edit Task' : 'Add New Task')),
+      appBar: AppBar(title: Text(isEditing ? 'Edit Todo' : 'New Todo')),
 
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -421,7 +605,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Task Title',
+              'Title *',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
 
@@ -431,7 +615,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
               controller: titleController,
               autofocus: true,
               decoration: const InputDecoration(
-                hintText: 'Enter task title',
+                hintText: 'Enter todo title',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.task_alt),
               ),
@@ -440,7 +624,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
             const SizedBox(height: 25),
 
             const Text(
-              'Description',
+              'Note (Optional)',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
 
@@ -450,31 +634,123 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
               controller: descriptionController,
               maxLines: 4,
               decoration: const InputDecoration(
-                hintText: 'Describe your task',
+                hintText: 'Write a note...',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.description),
               ),
             ),
 
+            const SizedBox(height: 25),
+
+            const Text(
+              'Due Date (Optional)',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+
+            const SizedBox(height: 10),
+
+            OutlinedButton.icon(
+              onPressed: pickDueDate,
+              icon: const Icon(Icons.calendar_today),
+              label: Text(
+                selectedDueDate == null
+                    ? 'Choose Due Date'
+                    : '${selectedDueDate!.day}/${selectedDueDate!.month}/${selectedDueDate!.year}',
+              ),
+            ),
+
+            if (selectedDueDate != null)
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    selectedDueDate = null;
+                  });
+                },
+                child: const Text('Remove Due Date'),
+              ),
+
             const SizedBox(height: 30),
 
+            // SAVE BUTTON
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: saveTask,
+                onPressed: titleController.text.trim().isEmpty
+                    ? null
+                    : saveTask,
                 icon: const Icon(Icons.save),
-                label: Text(isEditing ? 'Update Task' : 'Save Task'),
+                label: Text(isEditing ? 'Update Todo' : 'Save Todo'),
               ),
             ),
+
+            const SizedBox(height: 12),
+
+            // DELETE BUTTON FOR EXISTING TODO
+            if (isEditing)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: deleteTask,
+                  icon: const Icon(Icons.delete, color: Colors.red),
+                  label: const Text(
+                    'Delete Todo',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                ),
+              ),
 
             const SizedBox(height: 10),
 
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(
+              child: TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Cancel'),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// TODO NOT FOUND SCREEN
+// ==========================================
+
+class TodoNotFoundPage extends StatelessWidget {
+  const TodoNotFoundPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Todo Not Found')),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 70, color: Colors.red),
+
+            const SizedBox(height: 15),
+
+            const Text(
+              'Todo not found',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+
+            const SizedBox(height: 15),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/',
+                  (route) => false,
+                );
+              },
+              child: const Text('Back to Home'),
             ),
           ],
         ),
