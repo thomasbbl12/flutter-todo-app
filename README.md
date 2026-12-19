@@ -28,7 +28,7 @@ flutter run
 
 AI was used to assist with code explanations, debugging, and implementation guidance. It helped improve development efficiency and understanding.
  AI was used as a learning assistant.
- We can say it was used fully. 
+  
 
 ## Developer
 

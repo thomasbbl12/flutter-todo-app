@@ -7,10 +7,6 @@ void main() {
   runApp(const MyApp());
 }
 
-// ==========================================
-// TODO MODEL
-// ==========================================
-
 class Todo {
   String id;
   String title;
@@ -50,10 +46,6 @@ class Todo {
     );
   }
 }
-
-// ==========================================
-// MAIN APP
-// ==========================================
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
@@ -133,10 +125,6 @@ class _MyAppState extends State<MyApp> {
   }
 }
 
-// ==========================================
-// HOME SCREEN
-// ==========================================
-
 class MyHomePage extends StatefulWidget {
   final VoidCallback onThemeToggle;
   final bool isDarkMode;
@@ -168,8 +156,6 @@ class _MyHomePageState extends State<MyHomePage> {
     loadTasks();
   }
 
-  // LOAD TASKS
-
   Future<void> loadTasks() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -198,8 +184,6 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  // SAVE TASKS
-
   Future<void> saveTasks() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -207,8 +191,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
     await prefs.setString('tasks', jsonEncode(taskData));
   }
-
-  // OPEN ADD SCREEN
 
   Future<void> addTask() async {
     final result = await Navigator.pushNamed<Todo>(context, '/todo/new');
@@ -221,8 +203,6 @@ class _MyHomePageState extends State<MyHomePage> {
       await saveTasks();
     }
   }
-
-  // OPEN EDIT SCREEN
 
   Future<void> editTask(int index) async {
     final task = tasks[index];
@@ -246,8 +226,6 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  // MARK TASK DONE
-
   void toggleTask(int index) {
     setState(() {
       tasks[index].isCompleted = !tasks[index].isCompleted;
@@ -255,8 +233,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
     saveTasks();
   }
-
-  // DELETE TASK WITH UNDO
 
   void deleteTask(int index) {
     final deletedTask = tasks[index];
@@ -283,8 +259,6 @@ class _MyHomePageState extends State<MyHomePage> {
       ),
     );
   }
-
-  // HOME SCREEN UI
 
   @override
   Widget build(BuildContext context) {
@@ -321,7 +295,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
                   const SizedBox(height: 25),
 
-                  // PROGRESS CARD
                   Card(
                     color: Colors.deepPurple,
                     child: Padding(
@@ -370,7 +343,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
                   const SizedBox(height: 15),
 
-                  // TASK LIST OR EMPTY STATE
                   Expanded(
                     child: tasks.isEmpty
                         ? Center(
@@ -482,10 +454,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 }
 
-// ==========================================
-// TODO DETAIL SCREEN
-// ==========================================
-
 class TaskDetailsPage extends StatefulWidget {
   final Todo? task;
   final VoidCallback? onDelete;
@@ -521,8 +489,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     });
   }
 
-  // DATE PICKER
-
   Future<void> pickDueDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -537,8 +503,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
       });
     }
   }
-
-  // SAVE TASK
 
   void saveTask() {
     final title = titleController.text.trim();
@@ -556,8 +520,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
 
     Navigator.pop(context, task);
   }
-
-  // DELETE TASK
 
   void deleteTask() {
     showDialog(
@@ -591,8 +553,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     descriptionController.dispose();
     super.dispose();
   }
-
-  // DETAIL SCREEN UI
 
   @override
   Widget build(BuildContext context) {
@@ -671,7 +631,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
 
             const SizedBox(height: 30),
 
-            // SAVE BUTTON
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -685,7 +644,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
 
             const SizedBox(height: 12),
 
-            // DELETE BUTTON FOR EXISTING TODO
             if (isEditing)
               SizedBox(
                 width: double.infinity,
@@ -714,10 +672,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     );
   }
 }
-
-// ==========================================
-// TODO NOT FOUND SCREEN
-// ==========================================
 
 class TodoNotFoundPage extends StatelessWidget {
   const TodoNotFoundPage({super.key});
